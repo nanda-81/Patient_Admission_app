@@ -56,6 +56,7 @@ export default function App() {
   }, [searchInput]);
 
   useEffect(() => {
+    if (options.wards.length > 0) return;
     let active = true;
     fetchOptions()
       .then((data) => {
@@ -69,7 +70,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [reloadTick, options.wards.length]);
 
   useEffect(() => {
     let active = true;

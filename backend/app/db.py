@@ -16,7 +16,10 @@ def resolve_database_url() -> str:
         return f"sqlite:///{(data_dir / 'hospital.db').as_posix()}"
 
     if raw_url.startswith("postgres://"):
-        return raw_url.replace("postgres://", "postgresql://", 1)
+        return raw_url.replace("postgres://", "postgresql+psycopg://", 1)
+
+    if raw_url.startswith("postgresql://"):
+        return raw_url.replace("postgresql://", "postgresql+psycopg://", 1)
 
     if raw_url.startswith("sqlite:///./"):
         relative_path = raw_url.removeprefix("sqlite:///./")

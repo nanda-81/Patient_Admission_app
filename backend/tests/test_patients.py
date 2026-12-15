@@ -244,3 +244,25 @@ def test_data_survives_fresh_database_session(test_db):
         assert fetched.json()["name"] == "Priya Deshmukh"
 
     fresh_engine.dispose()
+
+
+def test_postgres_url_normalizes_to_psycopg_driver(monkeypatch):
+    from app.db import resolve_database_url
+
+    monkeypatch.setenv("DATABASE_URL", "postgres://user:pass@localhost:5432/hospital")
+    resolved_short = resolve_database_url()
+    assert resolved_short == "postgresql+psycopg://user:pass@localhost:5432/hospital"
+    eng = create_engine(resolved_short)
+    assert eng.driver == "psycopg"
+    eng.dispose()
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user:pass@localhost:5432/hospital")
+    resolved_long = resolve_database_url()
+    assert resolved_long == "postgresql+psycopg://user:pass@localhost:5432/hospital"
+
+
+def test_parse_cors_origins_strips_whitespace_and_trailing_slashes():
+    from app.main import parse_cors_origins
+
+    origins = parse_cors_origins(" http://localhost:5173/ , https://ward-desk.vercel.app/ ")
+    assert origins == ["http://localhost:5173", "https://ward-desk.vercel.app"]

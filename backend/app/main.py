@@ -25,10 +25,14 @@ async def lifespan(app: FastAPI):
     yield
 
 
+def parse_cors_origins(raw_origins: str) -> list[str]:
+    return [origin.strip().rstrip("/") for origin in raw_origins.split(",") if origin.strip()]
+
+
 app = FastAPI(title="Patient Admission Management API", lifespan=lifespan)
 
 raw_origins = os.getenv("CORS_ORIGINS", "http://localhost:5173")
-allowed_origins = [origin.strip() for origin in raw_origins.split(",") if origin.strip()]
+allowed_origins = parse_cors_origins(raw_origins)
 
 app.add_middleware(
     CORSMiddleware,

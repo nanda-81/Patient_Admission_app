@@ -67,11 +67,24 @@ Open `http://localhost:5173` in your browser.
 ## Environment Variables
 
 **Backend (`backend/.env`):**
-- `DATABASE_URL` — SQLAlchemy connection string. Defaults to `sqlite:///./data/hospital.db`. Set a PostgreSQL URL (e.g. `postgresql://user:pass@host:5432/dbname`) to run on Postgres without changing code.
+- `DATABASE_URL` — SQLAlchemy connection string. Defaults to `sqlite:///./data/hospital.db`. Set a PostgreSQL URL (e.g. `postgresql://user:pass@host:5432/dbname` or `postgres://...`) to run on Postgres without changing code.
 - `CORS_ORIGINS` — Comma-separated allowed frontend origins. Defaults to `http://localhost:5173`.
 
 **Frontend (`frontend/.env`):**
 - `VITE_API_URL` — Backend base URL. Defaults to `http://localhost:8000`.
+
+## Deployment Guide
+
+1. **Database & Backend (e.g., Render or Railway):**
+   - Root directory: `backend`
+   - Build command: `pip install -r requirements.txt`
+   - Start command: `python seed.py && uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+   - Environment variables: set `DATABASE_URL` to your PostgreSQL connection string and `CORS_ORIGINS` to your deployed frontend URL (for example `https://your-app.vercel.app`).
+2. **Frontend (e.g., Vercel or Netlify):**
+   - Root directory: `frontend`
+   - Build command: `npm run build`
+   - Output directory: `dist`
+   - Environment variable: set `VITE_API_URL` to your deployed backend URL (for example `https://your-api.onrender.com`).
 
 ## API Endpoints
 
