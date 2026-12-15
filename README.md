@@ -1,17 +1,43 @@
 # Patient Admission Management App
 
-A web application for hospital front-desk and ward staff to admit patients, filter and search current records, edit details, discharge patients, and remove entries with confirmation.
+A full-stack web application for hospital front-desk and ward staff to manage patient admissions, ward/department/doctor filtering, name search, edits, discharges, and confirmed deletions.
 
 Live link: to be added
 
 ## Tech Stack
 
-- **Frontend:** React 18 (plain JavaScript), Vite, plain CSS with CSS variables, `lucide-react`
+- **Frontend:** React 18 (plain JavaScript), Vite, CSS custom properties, `lucide-react`
 - **Backend:** Python 3.12, FastAPI, Pydantic v2, Uvicorn
-- **Database:** SQLAlchemy ORM with SQLite (`backend/data/hospital.db` by default; switchable to PostgreSQL via `DATABASE_URL`)
-- **Tests:** pytest, httpx (FastAPI `TestClient`)
+- **Database:** SQLAlchemy 2 ORM with SQLite (`backend/data/hospital.db` by default; PostgreSQL-ready via `DATABASE_URL` and `psycopg`)
+- **Testing:** `pytest`, `httpx` (FastAPI `TestClient`)
 
-## How to Run Locally
+## Architecture
+
+```text
+Browser (React + Vite)
+   │  Client validation (validation.js) + 300ms debounced search
+   │  HTTP JSON via fetch (VITE_API_URL)
+   ▼
+FastAPI Server (uvicorn)
+   │  CORS middleware + custom 422/404 JSON handlers (main.py)
+   │  Pydantic v2 field validators + Asia/Kolkata date check (schemas.py)
+   │  SQLAlchemy ORM queries (routes.py, models.py)
+   ▼
+Database (SQLite locally / PostgreSQL in production)
+```
+
+## Key Features
+
+1. **Admit Patient:** Modal form with inline blur and submit validation; new records default to `Admitted`.
+2. **View Patient Directory:** Sorted newest admission first; displays a structured table on desktop (`>= 960px`) and stacked cards on tablet and mobile (`768px`, `375px`).
+3. **Combined Filtering:** Filter independently or simultaneously (`AND`) by Ward, Department, and Doctor loaded dynamically from `GET /api/options`.
+4. **Debounced Name Search:** Case-insensitive partial match on patient name with 300ms input debounce and a one-click `Clear filters` action.
+5. **Edit Patient:** Reuses the admission modal pre-filled with existing details, including `Admitted` / `Discharged` status updates.
+6. **Discharge Action:** One-click `Discharge` button per admitted row (`PATCH /api/patients/{id}/discharge`) that updates the status badge and hides the action once discharged.
+7. **Confirmed Delete:** Custom keyboard-accessible confirmation dialog (`Esc` and `Cancel` close without changes).
+8. **Resilient UI States:** Skeleton loader, error screen with `Retry`, and distinct empty states for an empty registry vs. zero filter matches.
+
+## Local Setup
 
 ### 1. Backend
 
@@ -37,8 +63,9 @@ python seed.py
 uvicorn app.main:app --reload --port 8000
 ```
 
-Running `python seed.py` inserts 14 sample patients only if the `patients` table is empty. To run the backend test suite:
+`python seed.py` inserts 14 sample records across all 6 wards only when the `patients` table is empty and never runs on import.
 
+Run the automated backend test suite (`30` tests):
 ```bash
 cd backend
 pytest -v
@@ -62,50 +89,80 @@ cp .env.example .env
 npm run dev
 ```
 
-Open `http://localhost:5173` in your browser.
+Open `http://localhost:5173`. To build the production bundle:
+```bash
+cd frontend
+npm run build
+```
 
 ## Environment Variables
 
 **Backend (`backend/.env`):**
-- `DATABASE_URL` — SQLAlchemy connection string. Defaults to `sqlite:///./data/hospital.db`. Set a PostgreSQL URL (e.g. `postgresql://user:pass@host:5432/dbname` or `postgres://...`) to run on Postgres without changing code.
-- `CORS_ORIGINS` — Comma-separated allowed frontend origins. Defaults to `http://localhost:5173`.
+- `DATABASE_URL` — SQLAlchemy URL. Defaults to `sqlite:///./data/hospital.db`. Accepts `postgresql://...` or `postgres://...` (automatically normalized to `postgresql+psycopg://`).
+- `CORS_ORIGINS` — Comma-separated allowed origins. Defaults to `http://localhost:5173`.
 
 **Frontend (`frontend/.env`):**
-- `VITE_API_URL` — Backend base URL. Defaults to `http://localhost:8000`.
+- `VITE_API_URL` — Backend API base URL. Defaults to `http://localhost:8000`.
 
-## Deployment Guide
+## Deployment (Backend + Postgres + Frontend)
 
-1. **Database & Backend (e.g., Render or Railway):**
-   - Root directory: `backend`
-   - Build command: `pip install -r requirements.txt`
-   - Start command: `python seed.py && uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-   - Environment variables: set `DATABASE_URL` to your PostgreSQL connection string and `CORS_ORIGINS` to your deployed frontend URL (for example `https://your-app.vercel.app`).
-2. **Frontend (e.g., Vercel or Netlify):**
-   - Root directory: `frontend`
-   - Build command: `npm run build`
-   - Output directory: `dist`
-   - Environment variable: set `VITE_API_URL` to your deployed backend URL (for example `https://your-api.onrender.com`).
+To persist data across server restarts in cloud hosting, connect a PostgreSQL database instead of an ephemeral container filesystem:
 
-## API Endpoints
+1. **PostgreSQL Database (Render Postgres, Neon, or Supabase):** Copy the connection string.
+2. **Backend Web Service (Render or Railway):**
+   - **Root Directory:** `backend`
+   - **Build Command:** `pip install -r requirements.txt`
+   - **Start Command:** `python seed.py && uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+   - **Environment Variables:**
+     - `DATABASE_URL=<your-postgres-url>`
+     - `CORS_ORIGINS=https://<your-frontend-domain>`
+3. **Frontend Static Site (Vercel or Netlify):**
+   - **Root Directory:** `frontend`
+   - **Build Command:** `npm run build`
+   - **Output Directory:** `dist`
+   - **Environment Variable:**
+     - `VITE_API_URL=https://<your-backend-domain>`
 
-- `GET /api/health` — Returns `{"status": "ok"}`
-- `GET /api/options` — Returns valid lists for `genders`, `wards`, `departments`, `doctors`, and `statuses`
-- `GET /api/patients?ward=&department=&doctor=&search=` — Lists patients sorted newest admission first; filters combine with `AND`, empty params are ignored, `search` is a case-insensitive partial match on name
-- `POST /api/patients` — Creates a patient (status defaults to `Admitted`)
-- `GET /api/patients/{id}` — Fetches a single patient
-- `PUT /api/patients/{id}` — Updates a patient record
-- `PATCH /api/patients/{id}/discharge` — Marks a patient as `Discharged`
-- `DELETE /api/patients/{id}` — Deletes a patient record
+## API Contract
 
-Invalid payloads return HTTP `422` with `{"message": "Validation failed", "errors": {"<field>": "<reason>"}}`. Missing patient IDs return HTTP `404` with `{"message": "Patient not found"}`.
+| Method | Endpoint | Description | Status Codes |
+| --- | --- | --- | --- |
+| `GET` | `/api/health` | Service health check | `200` |
+| `GET` | `/api/options` | Allowed genders, wards, departments, doctors, statuses | `200` |
+| `GET` | `/api/patients` | List/filter (`ward`, `department`, `doctor`, `search`) | `200` |
+| `POST` | `/api/patients` | Admit a new patient (defaults status to `Admitted`) | `201`, `422` |
+| `GET` | `/api/patients/{id}` | Get one patient by ID | `200`, `404` |
+| `PUT` | `/api/patients/{id}` | Update all patient fields | `200`, `404`, `422` |
+| `PATCH` | `/api/patients/{id}/discharge` | Mark patient as `Discharged` | `200`, `404` |
+| `DELETE` | `/api/patients/{id}` | Delete a patient record | `200`, `404` |
+
+Validation error response (`422`):
+```json
+{
+  "message": "Validation failed",
+  "errors": {
+    "name": "Name can only contain letters and spaces",
+    "age": "Age must be between 0 and 120"
+  }
+}
+```
+
+Missing record response (`404`):
+```json
+{
+  "message": "Patient not found"
+}
+```
 
 ## Validation Rules (Frontend and Backend)
 
-- **Name:** Trimmed, required, letters `A–Z` and single spaces between words only, max 100 characters
-- **Age:** Required whole number from `0` to `120` (rejects decimals, text, null, booleans)
-- **Gender, Ward, Department, Doctor:** Required, must match an option from `/api/options`
-- **Admission Date:** Required, `YYYY-MM-DD`, cannot be after today in `Asia/Kolkata`
-- **Status:** `Admitted` or `Discharged` (new patients default to `Admitted`)
+| Field | Rule |
+| --- | --- |
+| `name` | Trimmed, required, letters `A-Z` and single spaces between words only, max 100 chars |
+| `age` | Required whole integer `0` to `120` (rejects decimals, text, null, booleans) |
+| `gender`, `ward`, `department`, `doctor` | Required, must exactly match an option from `GET /api/options` |
+| `admission_date` | Required, `YYYY-MM-DD`, valid calendar date, not after today in `Asia/Kolkata` |
+| `status` | `Admitted` or `Discharged` (new patients default to `Admitted`) |
 
 ## Screenshots
 
