@@ -2,7 +2,9 @@
 
 A full-stack web application for hospital front-desk and ward staff to manage patient admissions, ward/department/doctor filtering, name search, edits, discharges, and confirmed deletions.
 
-Live link: to be added
+Live link: https://patient-admission-app-flax.vercel.app
+
+API endpoint: https://patient-admission-api.vercel.app
 
 ## Tech Stack
 
